@@ -1,3 +1,5 @@
+YAML
+
 name: Build Kanakku-bro APK
 
 on:
@@ -14,19 +16,29 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Extract Android Project
-        run: |
-          mkdir extracted
-          unzip -q *.zip -d extracted
-
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Extract Android Project
+        run: |
+          mkdir -p extracted
+
+          ZIP="KanakkuPro_Mobile_Build_Project.zip"
+
+          if [ ! -f "$ZIP" ]; then
+            ZIP=$(find . -maxdepth 1 -name '*.zip' -print -quit)
+          fi
+
+          if [ -z "$ZIP" ] || [ ! -f "$ZIP" ]; then
+            echo "ERROR: Android ZIP file not found"
+            exit 1
+          fi
+
+          echo "Extracting $ZIP"
+          unzip -q "$ZIP" -d extracted
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
@@ -35,8 +47,17 @@ jobs:
 
       - name: Build APK
         run: |
-          PROJECT=$(find extracted -name settings.gradle -printf '%h\n' | head -1)
+          PROJECT=$(find extracted -type f \
+            \( -name settings.gradle -o -name settings.gradle.kts \) \
+            -print -quit | xargs -r dirname)
+
+          if [ -z "$PROJECT" ]; then
+            echo "ERROR: Gradle project not found"
+            exit 1
+          fi
+
           cd "$PROJECT"
+
           if [ -f gradlew ]; then
             chmod +x gradlew
             ./gradlew assembleDebug
@@ -49,4 +70,4 @@ jobs:
         with:
           name: Kanakku-bro-APK
           path: extracted/**/build/outputs/apk/debug/*.apk
-          
+          if-no-files-found: error
